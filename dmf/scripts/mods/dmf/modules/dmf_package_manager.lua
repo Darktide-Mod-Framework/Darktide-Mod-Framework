@@ -3,6 +3,8 @@ local dmf = get_mod("DMF")
 
 local _declared_packages = {}
 local _manual_packages = {}
+local _defer_package_releases = false
+local _deferred_releases = dmf:persistent_table("deferred_package_releases")
 
 local ERRORS = {
   REGULAR = {
@@ -102,6 +104,15 @@ local function release_package(record)
   end
 end
 
+local function defer_or_release_package(record)
+  if _defer_package_releases then
+    _deferred_releases[#_deferred_releases + 1] = record
+    return
+  end
+
+  release_package(record)
+end
+
 local function release_registry_packages(registry, mod, warn)
   local records = registry[mod]
 
@@ -125,7 +136,7 @@ local function release_registry_packages(registry, mod, warn)
       mod:warning(warning, package_name)
     end
 
-    release_package(record)
+    defer_or_release_package(record)
   end
 end
 
@@ -211,7 +222,7 @@ function DMFMod:unload_package(package_name)
     return
   end
 
-  release_package(record)
+  defer_or_release_package(record)
   records[package_name] = nil
 
   if not next(records) then
@@ -288,6 +299,32 @@ end
 function dmf.release_mod_packages(mod)
   release_registry_packages(_manual_packages, mod, false)
   release_registry_packages(_declared_packages, mod, false)
+end
+
+function dmf.defer_package_releases()
+  _defer_package_releases = true
+end
+
+function dmf.is_deferring_package_releases()
+  return _defer_package_releases
+end
+
+function dmf.flush_deferred_package_releases()
+  _defer_package_releases = false
+
+  if #_deferred_releases == 0 then
+    return
+  end
+
+  local pending_releases = {}
+  for index = 1, #_deferred_releases do
+    pending_releases[index] = _deferred_releases[index]
+    _deferred_releases[index] = nil
+  end
+
+  for index = 1, #pending_releases do
+    release_package(pending_releases[index])
+  end
 end
 
 function dmf.unload_all_resource_packages()
