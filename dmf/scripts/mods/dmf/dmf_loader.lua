@@ -17,13 +17,13 @@ function dmf_mod_object:init()
   io_dofile("dmf/scripts/mods/dmf/modules/dmf_mod_data")
   io_dofile("dmf/scripts/mods/dmf/modules/dmf_mod_manager")
   --io_dofile("dmf/scripts/mods/dmf/modules/dmf_dummy")
-  io_dofile("dmf/scripts/mods/dmf/modules/dmf_package_manager")
   io_dofile("dmf/scripts/mods/dmf/modules/core/safe_calls")
   io_dofile("dmf/scripts/mods/dmf/modules/core/events")
   io_dofile("dmf/scripts/mods/dmf/modules/core/settings")
   io_dofile("dmf/scripts/mods/dmf/modules/core/logging")
   io_dofile("dmf/scripts/mods/dmf/modules/core/misc")
   io_dofile("dmf/scripts/mods/dmf/modules/core/persistent_tables")
+  io_dofile("dmf/scripts/mods/dmf/modules/dmf_package_manager")
   io_dofile("dmf/scripts/mods/dmf/modules/core/io")
 
   -- DMF's internal io module is now loaded:
@@ -52,6 +52,7 @@ function dmf_mod_object:init()
 
   dmf.delayed_chat_messages_hook()
   dmf:hook(CLASS.ModManager, "destroy", function(func, ...)
+    dmf.flush_deferred_package_releases()
     dmf.mods_unload_event(true)
     func(...)
   end)
@@ -73,6 +74,7 @@ function dmf_mod_object:update(dt)
     dmf.ping_dmf_users()
 
     dmf.all_mods_loaded_event()
+    dmf.flush_deferred_package_releases()
 
     dmf.all_mods_were_loaded = true
   end
@@ -80,6 +82,9 @@ end
 
 function dmf_mod_object:on_unload()
   print("DMF:ON_UNLOAD()")
+  if not dmf.is_deferring_package_releases() then
+    dmf.flush_deferred_package_releases()
+  end
   dmf.unload_all_resource_packages()
   dmf.save_chat_history()
   dmf.save_unsaved_settings_to_file()
@@ -88,6 +93,7 @@ end
 
 function dmf_mod_object:on_reload()
   print("DMF:ON_RELOAD()")
+  dmf.defer_package_releases()
   dmf.remove_injected_hud_elements()
   dmf.mods_unload_event(false)
   dmf.remove_custom_views()
